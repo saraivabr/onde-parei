@@ -29,8 +29,14 @@ SEGREDO = re.compile(
 )
 URL = re.compile(r"https?://[^\s<>\"')\]]+")
 ATIVO_ATE = timedelta(minutes=5)
+IDIOMA = "pt"
+LEITURA = Counter()  # registros entendidos e não entendidos
 # ícones giratórios que mudam o título da janela a cada segundo
 ANIMACAO = re.compile(r"[\u2800-\u28ff\u25d0-\u25d3\u2722\u2733\u2736\u273b\u273d]\s*")
+
+
+def t(pt, en):
+    return en if IDIOMA == "en" else pt
 
 
 def pasta_segmentos():
@@ -57,7 +63,7 @@ def limpar_url(url):
         if partes.port:
             host += f":{partes.port}"
     except ValueError:
-        return "[url oculta]"
+        return t("[url oculta]", "[hidden url]")
     if not partes.scheme or not host:
         return url.split("?")[0].split("#")[0]
     return f"{partes.scheme}://{host}{partes.path}"
@@ -65,7 +71,7 @@ def limpar_url(url):
 
 def limpar(texto, limite=None):
     texto = URL.sub(lambda m: limpar_url(m.group()), str(texto or ""))
-    texto = " ".join(SEGREDO.sub("[oculto]", texto).split())
+    texto = " ".join(SEGREDO.sub(t("[oculto]", "[hidden]"), texto).split())
     if limite and len(texto) > limite:
         texto = texto[:limite] + "…"
     return texto
@@ -78,6 +84,7 @@ def segmentos():
         try:
             inicio = datetime.strptime(pasta.name, "%Y-%m-%dT%H-%M-%SZ")
         except ValueError:
+            LEITURA["estranhos"] += pasta.is_dir()
             continue
         if (pasta / "events.jsonl").is_file():
             achados.append((inicio.replace(tzinfo=timezone.utc).astimezone(), pasta))
@@ -90,8 +97,12 @@ def ler_segmento(pasta):
             try:
                 evento = json.loads(linha)
                 evento["_hora"] = hora_utc(evento["timestamp"])
+                evento["kind"]
             except (ValueError, KeyError, TypeError, AttributeError):
-                continue  # a última linha pode estar sendo escrita agora
+                # sem quebra no fim, a linha ainda está sendo escrita agora
+                LEITURA["estranhos"] += linha.endswith("\n")
+                continue
+            LEITURA["entendidos"] += 1
             yield evento
 
 
@@ -129,7 +140,7 @@ def resumir(evento):
         "janela": limpar(janela.get("title")),
         "url": limpar_url(janela["url"]) if janela.get("url") else "",
         "alvo": limpar(alvo.get("title") or alvo.get("description") or alvo.get("placeholder")),
-        "texto": "[oculto]" if secreto and texto else limpar(texto),
+        "texto": t("[oculto]", "[hidden]") if secreto and texto else limpar(texto),
         "tela": "" if secreto else limpar((evento.get("ax") or {}).get("text")),
     }
 
@@ -147,6 +158,7 @@ def resumos():
     achados = []
     for caminho in raiz.iterdir() if raiz.is_dir() else ():
         nome = NOME_RESUMO.fullmatch(caminho.name)
+        LEITURA["entendidos" if nome else "estranhos"] += caminho.suffix == ".md"
         if not nome or caminho.is_symlink() or not caminho.is_file():
             continue
         try:
@@ -157,8 +169,25 @@ def resumos():
     return sorted(achados, reverse=True)
 
 
-def formatar(hora):
-    return hora.strftime("%d/%m/%Y %H:%M:%S")
+def formatar(hora, formato="%d/%m/%Y %H:%M:%S"):
+    if IDIOMA == "en":  # dia/mês confunde quem lê mês/dia
+        formato = formato.replace("%d/%m/%Y", "%Y-%m-%d").replace("%d/%m", "%m-%d")
+    return hora.strftime(formato)
+
+
+def avisar_formato():
+    """Avisa quando parte do registro não foi entendida, em vez de omitir calado."""
+    estranhos = LEITURA["estranhos"]
+    total = estranhos + LEITURA["entendidos"]
+    if estranhos:
+        print(
+            t(
+                f"\nAVISO: {estranhos} de {total} registros não foram entendidos. O formato do "
+                "Computer History pode ter mudado e esta resposta pode estar incompleta.",
+                f"\nWARNING: {estranhos} of {total} records could not be read. The Computer "
+                "History format may have changed and this answer may be incomplete.",
+            )
+        )
 
 
 def duracao(intervalo):
@@ -167,12 +196,12 @@ def duracao(intervalo):
         return f"{minutos} min"
     if minutos < 2880:
         return f"{minutos // 60} h {minutos % 60:02d} min"
-    return f"{minutos // 1440} dias"
+    return f"{minutos // 1440} {t('dias', 'days')}"
 
 
 def cmd_estado(args):
     momento = agora()
-    print(f"Agora: {formatar(momento)}")
+    print(f"{t('Agora', 'Now')}: {formatar(momento)}")
     lista = segmentos()
     ultimo = None
     for _, pasta in reversed(lista):
@@ -182,25 +211,56 @@ def cmd_estado(args):
             break
     if ultimo:
         idade = momento - ultimo["_hora"]
-        print(f"Último evento: {formatar(ultimo['_hora'])} (há {duracao(idade)})")
-        if ultimo.get("kind") == "session.ended":
-            print("Situação: a última sessão de captura foi encerrada.")
-        elif idade <= ATIVO_ATE:
-            print("Situação: há eventos recentes, a captura parece ativa.")
-        else:
-            print("Situação: indefinida. Pode estar pausada, parada ou o Mac ficou sem uso.")
-        print(f"Eventos brutos: {len(lista)} segmentos, desde {formatar(lista[0][0])}")
-    else:
-        print("Eventos brutos: nenhum.")
-    itens = resumos()
-    if itens:
-        por_tipo = {t: sum(i[1] == t for i in itens) for t in ("10min", "6h")}
+        quando = formatar(ultimo["_hora"])
         print(
-            f"Resumos: {por_tipo['10min']} de 10 min e {por_tipo['6h']} de 6 h, "
-            f"de {formatar(itens[-1][0])} a {formatar(itens[0][0])}"
+            t(
+                f"Último evento: {quando} (há {duracao(idade)})",
+                f"Last event: {quando} ({duracao(idade)} ago)",
+            )
+        )
+        if ultimo.get("kind") == "session.ended":
+            print(
+                t(
+                    "Situação: a última sessão de captura foi encerrada.",
+                    "Status: the last capture session ended.",
+                )
+            )
+        elif idade <= ATIVO_ATE:
+            print(
+                t(
+                    "Situação: há eventos recentes, a captura parece ativa.",
+                    "Status: recent events found, capture looks active.",
+                )
+            )
+        else:
+            print(
+                t(
+                    "Situação: indefinida. Pode estar pausada, parada ou o Mac ficou sem uso.",
+                    "Status: unknown. It may be paused, stopped, or the Mac was idle.",
+                )
+            )
+        inicio = formatar(lista[0][0])
+        print(
+            t(
+                f"Eventos brutos: {len(lista)} segmentos, desde {inicio}",
+                f"Raw events: {len(lista)} segments, since {inicio}",
+            )
         )
     else:
-        print("Resumos: nenhum.")
+        print(t("Eventos brutos: nenhum.", "Raw events: none."))
+    itens = resumos()
+    if itens:
+        curtos = sum(item[1] == "10min" for item in itens)
+        longos = len(itens) - curtos
+        de, ate = formatar(itens[-1][0]), formatar(itens[0][0])
+        print(
+            t(
+                f"Resumos: {curtos} de 10 min e {longos} de 6 h, de {de} a {ate}",
+                f"Summaries: {curtos} of 10 min and {longos} of 6 h, from {de} to {ate}",
+            )
+        )
+    else:
+        print(t("Resumos: nenhum.", "Summaries: none."))
 
 
 def cmd_linha(args):
@@ -214,21 +274,27 @@ def cmd_linha(args):
         janela = ANIMACAO.sub("", e["janela"])
         faixas.setdefault(inicio, Counter())[(e["app"], janela, e["url"])] += 1
     if not faixas:
-        print("Nenhuma atividade registrada nesse período.")
+        print(t("Nenhuma atividade registrada nesse período.", "No activity recorded in that period."))
         return
     if len(faixas) > args.limite:
-        print(f"(mostrando as {args.limite} faixas mais recentes de {len(faixas)})")
+        print(
+            t(
+                f"(mostrando as {args.limite} faixas mais recentes de {len(faixas)})",
+                f"(showing the latest {args.limite} of {len(faixas)} blocks)",
+            )
+        )
     for inicio in sorted(faixas)[-args.limite :]:
         contagem = faixas[inicio]
         hora = datetime.fromtimestamp(inicio).astimezone()
         total_faixa = sum(contagem.values())
-        nome = "evento" if total_faixa == 1 else "eventos"
-        print(f"{hora:%d/%m %H:%M}  ({args.faixa} min, {total_faixa} {nome})")
+        nome = t("evento", "event") + ("" if total_faixa == 1 else "s")
+        print(f"{formatar(hora, '%d/%m %H:%M')}  ({args.faixa} min, {total_faixa} {nome})")
         for (app, janela, url), total in contagem.most_common(args.janelas):
             partes = [p for p in (app, janela[:140], url[:160]) if p]
             print(f"    {total:>4}x  {' | '.join(partes)}")
         if len(contagem) > args.janelas:
-            print(f"           e mais {len(contagem) - args.janelas} janelas")
+            resto = len(contagem) - args.janelas
+            print(t(f"           e mais {resto} janelas", f"           and {resto} more windows"))
 
 
 def cmd_eventos(args):
@@ -248,14 +314,23 @@ def cmd_eventos(args):
                     continue
         achados.append((e, na_tela))
     if not achados:
-        print("Nenhum evento encontrado.")
+        print(t("Nenhum evento encontrado.", "No events found."))
         return
     if len(achados) > args.limite:
-        print(f"(mostrando os {args.limite} mais recentes de {len(achados)})")
+        print(
+            t(
+                f"(mostrando os {args.limite} mais recentes de {len(achados)})",
+                f"(showing the latest {args.limite} of {len(achados)})",
+            )
+        )
     for e, na_tela in achados[-args.limite :]:
         partes = [p for p in (e["app"], e["janela"][:140], e["url"][:160]) if p]
-        print(f"{e['hora']:%d/%m %H:%M:%S}  {e['tipo']}  {' | '.join(partes)}")
-        for rotulo, valor in (("alvo", e["alvo"]), ("texto", e["texto"]), ("tela", na_tela)):
+        print(f"{formatar(e['hora'], '%d/%m %H:%M:%S')}  {e['tipo']}  {' | '.join(partes)}")
+        for rotulo, valor in (
+            (t("alvo", "target"), e["alvo"]),
+            (t("texto", "text"), e["texto"]),
+            (t("tela", "screen"), na_tela),
+        ):
             if valor:
                 print(f"    {rotulo}: {limpar(valor, 400)}")
 
@@ -272,7 +347,7 @@ def cmd_resumos(args):
             if not achado:
                 continue
         titulo = re.search(r"^title:\s*(.+)$", conteudo, re.M)
-        print(f"{hora:%d/%m/%Y %H:%M}  {tipo}  {limpar(titulo[1]) if titulo else ''}")
+        print(f"{formatar(hora, '%d/%m/%Y %H:%M')}  {tipo}  {limpar(titulo[1]) if titulo else ''}")
         print(f"    {caminho.name}")
         if achado:
             print(f"    …{achado}…")
@@ -280,7 +355,7 @@ def cmd_resumos(args):
         if total == args.limite:
             break
     if not total:
-        print("Nenhum resumo encontrado.")
+        print(t("Nenhum resumo encontrado.", "No summaries found."))
 
 
 def cmd_ler(args):
@@ -289,19 +364,26 @@ def cmd_ler(args):
             conteudo = caminho.read_text(encoding="utf-8", errors="replace")
             print("\n".join(limpar(linha) for linha in conteudo.splitlines()))
             return
-    sys.exit("Resumo não encontrado. Use o nome exato mostrado por `resumos`.")
+    sys.exit(
+        t(
+            "Resumo não encontrado. Use o nome exato mostrado por `resumos`.",
+            "Summary not found. Use the exact name shown by `resumos`.",
+        )
+    )
 
 
 def momento_local(texto):
     try:
         return datetime.fromisoformat(texto)
     except ValueError:
-        raise argparse.ArgumentTypeError("use AAAA-MM-DD ou AAAA-MM-DDTHH:MM")
+        raise argparse.ArgumentTypeError(
+            t("use AAAA-MM-DD ou AAAA-MM-DDTHH:MM", "use YYYY-MM-DD or YYYY-MM-DDTHH:MM")
+        )
 
 
 def positivo(texto):
     if not texto.isdigit() or int(texto) < 1:
-        raise argparse.ArgumentTypeError("use um número inteiro a partir de 1")
+        raise argparse.ArgumentTypeError(t("use um número inteiro a partir de 1", "use a whole number, 1 or more"))
     return int(texto)
 
 
@@ -319,12 +401,18 @@ def resolver_periodo(args, parser):
     else:
         inicio = datetime.fromtimestamp(0).astimezone()
     if inicio > fim:
-        parser.error("--desde precisa ser anterior a --ate.")
+        parser.error(t("--desde precisa ser anterior a --ate.", "--desde must be earlier than --ate."))
     args.desde, args.ate = inicio, fim
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    global IDIOMA
+    # lido antes de tudo, para valer em qualquer posição e também nas mensagens de erro
+    idioma = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    idioma.add_argument("--lang", choices=("pt", "en"), default="pt", help="idioma da saída")
+    escolha, argumentos = idioma.parse_known_args()
+    IDIOMA = escolha.lang
+    parser = argparse.ArgumentParser(description=__doc__, parents=[idioma])
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("estado", help="situação da captura").set_defaults(acao=cmd_estado)
 
@@ -352,17 +440,30 @@ def main():
     ler.add_argument("nome")
     ler.set_defaults(acao=cmd_ler)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argumentos)
     if hasattr(args, "desde"):
         resolver_periodo(args, parser)
     if args.comando in ("estado", "linha", "eventos"):
         try:
             next(pasta_segmentos().iterdir(), None)
         except FileNotFoundError:
-            sys.exit("Computer History não encontrado neste computador.")
+            sys.exit(
+                t(
+                    "Registros do Computer History não encontrados. Ele está desligado, "
+                    "nunca gravou neste Mac ou mudou de pasta em uma atualização.",
+                    "Computer History records not found. It is off, has never recorded on "
+                    "this Mac, or an update moved its folder.",
+                )
+            )
         except PermissionError:
-            sys.exit("O macOS negou a leitura. Libere o Acesso Total ao Disco para o terminal.")
+            sys.exit(
+                t(
+                    "O macOS negou a leitura. Libere o Acesso Total ao Disco para o terminal.",
+                    "macOS blocked the read. Give your terminal Full Disk Access.",
+                )
+            )
     args.acao(args)
+    avisar_formato()
 
 
 if __name__ == "__main__":

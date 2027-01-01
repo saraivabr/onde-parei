@@ -153,15 +153,23 @@ flowchart LR
 
 ## Em que pé está
 
-Versão 0.1. Testado no uso real em um Mac, e a cada mudança com dados fictícios no macOS e no Linux.
+Versão 0.2, a primeira que avisa quando não entende um registro.
 
-- [x] Linha do tempo, busca nos detalhes e nos resumos
-- [x] Segredos escondidos antes de chegar ao Claude
-- [x] Resposta conferida no Claude Code, de ponta a ponta
-- [ ] Testar em outros Macs e versões do ChatGPT
-- [ ] Mensagens do script também em inglês
+**Já funciona**
 
-> **Pode quebrar sem aviso.** O formato dos registros é da OpenAI e pode mudar em uma atualização. O plugin não pausa a captura nem muda as configurações: o servidor original só atende os apps da OpenAI, e isso aqui não tenta contornar a regra.
+- ✅ Linha do tempo e busca, nos detalhes e nos resumos.
+- ✅ Filtro de segredos antes de o texto chegar ao Claude.
+- ✅ Perguntas e respostas em português e em inglês.
+- ✅ Aviso na resposta se parte do registro não puder ser lida.
+
+**Ainda falta**
+
+- ⏳ Testar em mais computadores. Até agora, o uso real foi em um Mac só. [Conte como foi no seu](https://github.com/saraivabr/onde-parei/issues), sem colar o seu registro.
+
+**Bom saber**
+
+- **Uma atualização do ChatGPT pode mudar os registros.** O formato é da OpenAI. Se isso acontecer, o plugin avisa que a resposta pode estar incompleta, em vez de omitir calado.
+- **Pausar e escolher o que gravar é no ChatGPT.** O Onde parei só lê.
 
 ## Ajude a melhorar
 

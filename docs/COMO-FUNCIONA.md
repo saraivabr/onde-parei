@@ -24,7 +24,7 @@ python3 $S resumos --tipo 6h --desde 2027-01-01
 python3 $S ler <nome-do-resumo>
 ```
 
-`linha`, `eventos` e `resumos` aceitam `--desde`, `--ate` e `--limite`. As datas valem no horário do Mac.
+`linha`, `eventos` e `resumos` aceitam `--desde`, `--ate` e `--limite`. As datas valem no horário do Mac. Qualquer comando aceita `--lang en` para sair em inglês.
 
 ## As decisões
 
@@ -33,6 +33,8 @@ python3 $S ler <nome-do-resumo>
 **Cortar o fim dos links.** Tudo depois de `?` ou `#` sai, porque é ali que ficam códigos de acesso. O preço: o link de um vídeo do YouTube perde o código do vídeo. O título continua.
 
 **Não afirmar que está gravando.** O estado real só o app da OpenAI sabe. O `estado` olha a idade do último evento e diz "parece ativa" ou "indefinida".
+
+**Avisar quando não entende.** Registro fora do formato esperado é contado e vira um `AVISO` no fim da saída, que a skill manda o Claude repassar. A linha que ainda está sendo escrita não conta. Uma mudança que mantenha os nomes dos campos e troque o sentido deles pode passar sem aviso.
 
 **Contar eventos, não minutos.** Uma janela aberta sem uso não gera registro. O número ao lado de cada janela é de cliques e teclas.
 

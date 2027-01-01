@@ -2,6 +2,7 @@
 """Monta uma tarde fictícia e consulta com o mesmo script do plugin.
 
 python3 exemplos/demo.py            mostra a demonstração e apaga os dados
+python3 exemplos/demo.py --lang en  a mesma demonstração, com a saída em inglês
 python3 exemplos/demo.py <pasta>    só cria os dados na pasta, para testar no Claude
 """
 
@@ -83,7 +84,8 @@ def mostrar(raiz, pergunta, *argumentos):
 
 
 def main():
-    if len(sys.argv) > 1:
+    ingles = sys.argv[1:] == ["--lang", "en"]
+    if len(sys.argv) > 1 and not ingles:
         raiz = Path(sys.argv[1]).resolve()
         if raiz.exists() and any(raiz.iterdir()):
             sys.exit("Escolha uma pasta nova ou vazia.")
@@ -93,11 +95,24 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         raiz = Path(tmp)
         criar(raiz)
-        print("Uma tarde inventada: uma reforma, um banco e dois vídeos de gato.")
-        mostrar(raiz, "O que aconteceu na última hora e meia?", "linha", "--minutos", "95")
-        mostrar(raiz, "Onde parei no orçamento?", "eventos", "--termo", "orçamento", "--limite", "3")
-        mostrar(raiz, "E a senha que digitei no banco?", "eventos", "--termo", "aurora")
-        mostrar(raiz, "E ontem?", "resumos", "--tipo", "6h")
+        fala = (lambda pt, en: en) if ingles else (lambda pt, en: pt)
+        extra = ("--lang", "en") if ingles else ()
+        print(
+            fala(
+                "Uma tarde inventada: uma reforma, um banco e dois vídeos de gato.",
+                "A made-up afternoon in Portuguese: a kitchen remodel, a bank and two cat videos.",
+            )
+        )
+        for pergunta, *argumentos in (
+            (fala("O que aconteceu na última hora e meia?", "What happened in the last hour and a half?"),
+             "linha", "--minutos", "95"),
+            (fala("Onde parei no orçamento?", "Where did I leave off on the budget?"),
+             "eventos", "--termo", "orçamento", "--limite", "3"),
+            (fala("E a senha que digitei no banco?", "And the password I typed at the bank?"),
+             "eventos", "--termo", "aurora"),
+            (fala("E ontem?", "And yesterday?"), "resumos", "--tipo", "6h"),
+        ):
+            mostrar(raiz, pergunta, *argumentos, *extra)
 
 
 if __name__ == "__main__":

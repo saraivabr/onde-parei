@@ -20,3 +20,4 @@ jobs:
       - run: python testes/test_historico.py
       - run: python testes/sigilo.py
       - run: python exemplos/demo.py
+      - run: python exemplos/demo.py --lang en

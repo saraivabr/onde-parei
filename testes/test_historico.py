@@ -91,6 +91,35 @@ class Historico(unittest.TestCase):
         self.assertIn("cimento", self.rodar("ler", nome))
         self.rodar("ler", "../../../../etc/passwd", ok=False)
 
+    def test_avisa_quando_o_formato_muda(self):
+        clique = {"kind": "mouse.click", "app": APP}
+        self.gravar((1, clique), final='{"tipo_novo": 1}\n')
+        self.assertIn("AVISO: 1 de 2", self.rodar("eventos"))
+        self.gravar((1, clique), final='{"kind": "mou')  # linha ainda sendo escrita
+        self.assertNotIn("AVISO", self.rodar("eventos"))
+        (self.raiz / "segments/pasta-nova").mkdir()
+        self.assertIn("AVISO", self.rodar("estado"))
+
+    def test_pasta_sumiu(self):
+        self.arquivo.parent.rmdir()
+        (self.raiz / "segments").rmdir()
+        self.assertIn("mudou de pasta", self.rodar("estado", ok=False))
+        self.assertIn("moved its folder", self.rodar("estado", "--lang", "en", ok=False))
+
+    def test_ingles(self):
+        self.gravar((1, self.digitar("abacaxi99", title="Senha")), (8, {"kind": "mouse.click", "app": APP}),
+                    final='{"novo": 1}\n')
+        (self.resumos / "2026-11-10T02-00-00-abcd-6h-memory-summary.md").write_text("title: Obra")
+        saida = "".join(
+            self.rodar(*c) for c in (
+                ("--lang", "en", "estado"), ("linha", "--lang", "en"), ("eventos", "--lang=en"),
+                ("resumos", "--lang", "en"), ("eventos", "--termo", "zzz", "--lang", "en"))
+        )
+        for esperado in ("Last event", "looks active", "WARNING", "[hidden]", "No events found", "2026-11-"):
+            self.assertIn(esperado, saida)
+        for portugues in ("Último", "Situação", "AVISO", "oculto", "Nenhum", "texto:"):
+            self.assertNotIn(portugues, saida)
+
     def test_periodo_invertido(self):
         self.gravar()
         self.rodar("linha", "--desde", "2026-12-02", "--ate", "2026-12-01", ok=False)

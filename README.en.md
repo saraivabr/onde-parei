@@ -25,7 +25,7 @@ No ChatGPT or Claude needed, only Python 3.9+. It runs on a made-up afternoon:
 ```bash
 git clone https://github.com/saraivabr/onde-parei.git
 cd onde-parei
-python3 exemplos/demo.py
+python3 exemplos/demo.py --lang en
 ```
 
 ## Install
@@ -39,8 +39,6 @@ python3 exemplos/demo.py
 ```
 
 3. Ask *"where did I leave off?"*
-
-The script's labels are in Portuguese for now, but you can ask in English.
 
 ## What about my passwords?
 
@@ -60,7 +58,9 @@ The plugin makes no network requests. Whatever Claude looks up does become part 
 
 ## Status
 
-Version 0.1, used on one real Mac and tested on every change with made-up data. The log format belongs to OpenAI and can change without notice. Pausing and settings stay in the ChatGPT app: the original server only accepts OpenAI apps, and this project doesn't try to get around that.
+Version 0.2. The timeline, search, secret filter and English output all work. Every change is tested on macOS and Linux with made-up data. Real use so far is on a single Mac, so [reports from other Macs](https://github.com/saraivabr/onde-parei/issues) help a lot. Please don't paste your own log.
+
+The log format belongs to OpenAI, and a ChatGPT update can change it. If that happens, the plugin tells you the answer may be incomplete. Pausing and choosing what gets recorded happens in ChatGPT; this plugin only reads.
 
 ---
 
