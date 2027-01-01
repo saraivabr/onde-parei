@@ -1,0 +1,11 @@
+{
+  "name": "onde-parei",
+  "owner": { "name": "Fellipe Saraiva" },
+  "plugins": [
+    {
+      "name": "onde-parei",
+      "source": "./",
+      "description": "Pergunte ao Claude onde você parou no Mac."
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:640px;overflow:hidden;background:#E6EAF0;color:#141B2D;font-family:system-ui,-apple-system,sans-serif;position:relative}
+.a{position:absolute}
+h1{font-weight:800;letter-spacing:-.035em;line-height:1;white-space:nowrap;transform-origin:0 0}
+#p{left:0;top:0;font-size:160px}
+#c{display:inline-block;width:.07em;height:.82em;background:#EF3B2D;margin-left:.05em;vertical-align:-.08em}
+#fita{background:#EF3B2D;width:64px;top:0}
+.l{left:600px;width:640px;height:76px;display:flex;align-items:center;gap:26px;font-size:30px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.l b{font-size:25px;font-weight:600;color:#66718A;font-variant-numeric:tabular-nums;width:74px}
+.l i{font-style:normal;color:#66718A;font-weight:500}
+#r{left:236px;top:120px;width:960px}
+#r p{font-size:76px;font-weight:800;letter-spacing:-.035em;line-height:1.06}
+#r .s{font-size:36px;font-weight:500;letter-spacing:-.015em;line-height:1.35;color:#3D475C;margin-top:34px}
+#conta{display:inline-block;font-variant-numeric:tabular-nums}
+#f{left:236px;top:214px}
+#f h1{font-size:150px}#f p{font-size:40px;font-weight:500;color:#3D475C;margin-top:22px;letter-spacing:-.015em}
+</style><body>
+<div id="lista"></div>
+<div class="a" id="fita"></div>
+<h1 class="a" id="p"><span id="t"></span><span id="c"></span></h1>
+<div class="a" id="r"><p id="r1">Você parou no piso,<br>com a conta pela metade:</p><p id="r2"><span id="conta">89,90 x</span><span id="c2" style="display:inline-block;width:.07em;height:.78em;background:#EF3B2D;margin-left:.12em;vertical-align:-.06em"></span></p><div class="s" id="r3">Falta a metragem da cozinha.<br>Você perguntou ao Jorge às 10:52.</div></div>
+<div class="a" id="f"><h1>Onde parei</h1><p>O marcador de página do seu Mac, no Claude.</p></div>
+<script>
+const L=[["11:50","Receita de pão de queijo"],["11:40","Caixa de entrada"],["11:20","Gato toca bateria"],["11:00","Gato toca piano"],["10:59","Banco Aurora","senha [oculto]"],["10:52","Jorge (pedreiro)"],["10:51","Orçamento da cozinha"]];
+const $=i=>document.getElementById(i),q="Onde eu parei?";
+$("lista").innerHTML=L.map(([h,t,x],i)=>`<div class="a l" id="l${i}"><b>${h}</b><span>${t} ${x?`<i>${x}</i>`:""}</span></div>`).join("");
+const k=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a))),io=x=>x<.5?4*x**3:1-(-2*x+2)**3/2,o=x=>1-(1-x)**4,m=(a,b,x)=>a+(b-a)*x;
+window.seek=t=>{
+  const pisca=(t*1.8%1)<.55;
+  // pergunta
+  const n=Math.round(q.length*k(t,.15,1.15)); $("t").textContent=q.slice(0,n);
+  const g=io(k(t,1.75,2.5)), sai=io(k(t,5.5,6.05));
+  $("p").style.transform=`translate(${m(112,72,g)-sai*760}px,${m(232,290,g)}px) scale(${m(1,.36,g)})`;
+  $("c").style.opacity=(t<1.2||pisca)&&t<2.4?1:0;
+  // lista e fita
+  const desce=io(k(t,2.75,4.75)), alvo=7*76+54, y=desce*alvo;
+  L.forEach((_,i)=>{const e=$("l"+i),ent=o(k(t,2+i*.05,2.55+i*.05)),top=54+i*76,ult=i==6;
+    const passou=k(y,top+20,top+76);
+    const z=ult?o(k(t,4.6,4.95)):0;
+    e.style.top=top+"px";e.style.opacity=ent*(ult?1:1-.72*passou)*(1-sai);
+    e.style.transform=`translate(${m(90,0,ent)-sai*300}px,0) scale(${1+.16*z})`;e.style.transformOrigin="0 50%";
+    if(ult)e.style.color=z>.3?"#EF3B2D":"#141B2D"});
+  const fx=m(m(500,500,0),100,io(k(t,5.5,6.2)));
+  let alt=y+ (desce>0?0:-60);
+  alt=m(alt,470,io(k(t,5.5,6.3))); alt=m(alt,400,io(k(t,9.6,10.3)));
+  const volta=io(k(t,12.3,12.8)); alt=m(alt,-40,volta);
+  const F=$("fita"),h=Math.max(0,alt);F.style.left=fx+"px";F.style.height=h+"px";
+  F.style.clipPath=`polygon(0 0,100% 0,100% 100%,50% calc(100% - 30px),0 100%)`;
+  // resposta
+  const fora=io(k(t,9.5,9.8));
+  [["r1",5.95],["r2",6.35],["r3",7.2]].forEach(([id,a])=>{const v=o(k(t,a,a+.55));$(id).style.opacity=v*(1-fora);$(id).style.transform=`translateY(${(1-v)*36-fora*30}px)`});
+  $("c2").style.opacity=pisca?1:0;
+  const v=o(k(t,9.7,10.2));$("f").style.opacity=v*(1-volta);$("f").style.transform=`translateY(${(1-v)*36}px)`;
+};
+seek(+(location.hash.slice(1)||0));
+</script></body></html>

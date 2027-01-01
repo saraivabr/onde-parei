@@ -1,0 +1,10 @@
+{
+  "name": "onde-parei",
+  "version": "0.1.0",
+  "description": "Pergunte ao Claude onde você parou. Lê, só no seu Mac e sem alterar nada, o que o Computer History do ChatGPT registrou.",
+  "author": { "name": "Fellipe Saraiva", "url": "https://saraiva.ai" },
+  "homepage": "https://github.com/saraivabr/onde-parei",
+  "repository": "https://github.com/saraivabr/onde-parei",
+  "license": "MIT",
+  "keywords": ["macos", "computer-history", "memory", "context", "claude-code"]
+}

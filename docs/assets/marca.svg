@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Onde parei">
+  <rect x="8" y="16" width="104" height="88" rx="16" fill="#141B2D"/>
+  <rect x="15" y="36" width="90" height="61" rx="9" fill="#EEF1F5"/>
+  <circle cx="24" cy="26.500" r="3.500" fill="#EEF1F5" opacity=".55"/>
+  <circle cx="35" cy="26.500" r="3.500" fill="#EEF1F5" opacity=".55"/>
+  <rect x="26" y="52" width="34" height="6" rx="3" fill="#B9C1CD"/>
+  <rect x="26" y="66" width="26" height="6" rx="3" fill="#B9C1CD"/>
+  <path d="M72 8h22v76l-11-11-11 11z" fill="#EF3B2D"/>
+</svg>
